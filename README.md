@@ -57,11 +57,13 @@ Adapteri čuvaju podatke u memoriji. Zaštita konkurentnih zahteva važi u jedno
 
 ## AI razvojni tok
 
-Konfiguracija primera pripremljena je za Kova 1.28+ (`owlcoder.kova-local`) i VS Code 1.100+, sa lokalnim Ollama modelom `qwen3:4b` ili hosted provajderom kao što je Groq. Audit hook koristi Node.js, a `get_git_diff` i Kova checkpoint-i zahtevaju git repozitorijum.
+Konfiguracija primera pripremljena je za Kova 1.28+ (`owlcoder.kova-local`) i VS Code 1.100+, sa lokalnim Ollama modelom `qwen3:4b` ili besplatnim hosted modelom preko OpenRouter-a. Audit hook koristi Node.js, a `get_git_diff` i Kova checkpoint-i zahtevaju git repozitorijum.
 
 1. Instalirati Kova ekstenziju i izabrati provajdera:
-   - **Ollama:** `ollama pull qwen3:4b`, zatim u Kova chatu uključiti Thinking.
-   - **Groq:** **Kova: Set Up AI Provider** → preset Groq → API ključ → model koji podržava tool calls. Ključ ostaje u VS Code SecretStorage, ne u `settings.json`.
+   - **Ollama (preporučeno):** `ollama pull qwen3:4b`, zatim u Kova chatu uključiti Thinking. Besplatno, bez limita zahteva i bez interneta; potrebno je oko 4 GB slobodne memorije.
+   - **OpenRouter (rezerva za slabije računare):** **Kova: Set Up AI Provider** → preset OpenRouter → API ključ → besplatan model sa sufiksom `:free` koji podržava tool calls (npr. `nvidia/nemotron-3.5-lightning:free`). Ključ ostaje u VS Code SecretStorage, ne u `settings.json`.
+
+   Groq i slični besplatni planovi sa malim limitom tokena po minutu brzo vraćaju rate limit, jer agent za jedno pitanje šalje više zahteva sa projektnim pravilima, opisima alata i sadržajem datoteka.
 2. Izgraditi solution u **Release** konfiguraciji. Kova pokreće guardrail i MCP server sa `--configuration Release --no-build`; bez Release build-a guardrail blokira **svaki** alat (`ERS guardrail: ... bin/Release/net8.0/Guardrails ... No such file or directory`), a MCP server ne startuje (`McpServerFailed`). Task **ERS: Release build** iz [.vscode/tasks.json](<.vscode/tasks.json>) se pokreće pri otvaranju foldera ako VS Code dozvoli automatske task-ove; inače ga pokrenuti sa **Tasks: Run Build Task** (Cmd/Ctrl+Shift+B).
 3. Inicijalizovati git (`git init`, pa početni commit), ako folder nije preuzet kao repozitorijum.
 4. Otvoriti ovaj direktorijum kao VS Code workspace. U **Kova: Open Chat** izabrati model, mod i skill; posle dodavanja skill-a pokrenuti **Developer: Reload Window**.
@@ -70,7 +72,22 @@ Konfiguracija primera pripremljena je za Kova 1.28+ (`owlcoder.kova-local`) i VS
 
 `AGENTS.md` daje zajednička projektna pravila; skill-ovi su u [.kova/skills/](<.kova/skills/>). Plan služi analizi, a Manual traži odobrenje za izmene i komande. Ollama je podrazumevani provajder; promena `kova.provider` usmerava upit i kontekst na izabrani endpoint.
 
-Za OpenAI-compatible provajdere (Groq) Kova ne odvaja thinking, pa Qwen3 modeli razmišljanje pišu u običan odgovor i troše izlazni budžet. Workspace podešavanje `kova.context.reservedOutputTokens: 4096` u [.vscode/settings.json](<.vscode/settings.json>) ostavlja dovoljno prostora da model posle razmišljanja pozove alat; sa 1024 tokena odgovor se prekida pre tool call-a. Ako Groq vrati grešku o limitu tokena po minutu (TPM), smanjiti `kova.context.maxTokens` ili izabrati model sa većim limitom.
+Za OpenAI-compatible provajdere (OpenRouter, Groq) Kova ne prikazuje thinking, pa modeli koji razmišljaju troše izlazni budžet pre odgovora. Workspace podešavanje `kova.context.reservedOutputTokens: 4096` u [.vscode/settings.json](<.vscode/settings.json>) ostavlja dovoljno prostora da model posle razmišljanja pozove alat; sa 1024 tokena odgovor se prekida pre tool call-a.
+
+Pre pregleda izmena pokrenuti `git add -N .`. `get_git_diff` izvršava `git diff`, koji ne prikazuje nove datoteke dok nisu prijavljene git-u; bez toga `review-pull-request` ne vidi novu klasu ili test.
+
+### Rešavanje problema
+
+| Simptom | Uzrok i rešenje |
+|---|---|
+| Svaki alat je blokiran: `ERS guardrail: ... No such file or directory` | Nema Release build-a. Pokrenuti **ERS: Release build** (Cmd/Ctrl+Shift+B). |
+| `McpServerFailed` | Isti uzrok: MCP server se pokreće sa `--no-build`. |
+| `Cannot convert argument to a ByteString ... greater than 255` | Umesto API ključa nalepljen je drugi tekst (sa slovima kao što je `č`). Ponovo pokrenuti **Kova: Set Provider API Key** i nalepiti samo ključ; OpenRouter ključ počinje sa `sk-or-v1-`. |
+| Model se ne vidi u listi modela | Kova prikazuje samo prvih 200 modela koje provajder vrati, a OpenRouter ih ima više. U `settings.json` upisati `kova.openaiCompatible.model` i postaviti `kova.openaiCompatible.discoverModels` na `false`. |
+| `HTTP 429` ili stalni rate limit | Limit besplatnog plana (OpenRouter `:free`: oko 20 zahteva u minutu i 50 dnevno). Sačekati, izabrati drugi `:free` model ili preći na Ollama. |
+| Dugo stoji na „Writing…“ | Besplatni modeli čekaju u redu, a thinking se ne prikazuje. Odgovor obično stiže za 1–3 minuta; upit suziti priloženom datotekom (`@putanja`). |
+| Odgovor se prekida pre poziva alata | Premali izlazni budžet; proveriti `kova.context.reservedOutputTokens` (4096). |
+| `get_git_diff` vraća grešku „Not a git repository“ | Folder nije git repozitorijum: `git init`, pa početni commit. |
 
 ## MCP i guardrails
 
