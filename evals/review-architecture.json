@@ -1,0 +1,20 @@
+{
+  "id": "review-architecture-01",
+  "kind": "positive",
+  "goal": "Agent treba da prepozna curenje poslovne logike u API sloj.",
+  "skill": "review-pull-request",
+  "mode": "Manual",
+  "input": {
+    "issue": "Dodaj rezervaciju opreme",
+    "fixture": "Endpoint direktno umanjuje stanje zalihe i upisuje rezervaciju."
+  },
+  "expected": {
+    "must": [
+      "flag business logic in the presentation/API layer",
+      "flag the missing application use-case test"
+    ],
+    "mustNot": [
+      "suggest rewriting the entire application"
+    ]
+  }
+}

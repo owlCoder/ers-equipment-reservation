@@ -1,0 +1,4 @@
+{
+  "kova.ers.guardrailsProject": "src/Guardrails/Guardrails.csproj",
+  "kova.context.reservedOutputTokens": 4096
+}

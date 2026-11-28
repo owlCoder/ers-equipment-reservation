@@ -1,0 +1,27 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "ERS: Release build",
+      "detail": "Kova guardrail i MCP server pokreću se sa --configuration Release --no-build, pa im je potreban Release build.",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["build", "EquipmentReservation.sln", "--configuration", "Release"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": "$msCompile",
+      "presentation": { "reveal": "silent", "panel": "dedicated", "clear": true },
+      "runOptions": { "runOn": "folderOpen" }
+    },
+    {
+      "label": "ERS: Release tests",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["test", "EquipmentReservation.sln", "--configuration", "Release", "--no-build"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "dependsOn": "ERS: Release build",
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": "$msCompile"
+    }
+  ]
+}
