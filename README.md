@@ -1,22 +1,31 @@
 # Equipment Reservation — ERS vežbe 5–8
 
-Primer za vežbe iz razvoja softvera uz AI agenta. Aplikacija rezerviše opremu kroz isti poslovni model, Console UI i HTTP API, a oko nje je postavljen kontrolisan AI razvojni tok: projektna pravila, skill-ovi, MCP server, guardrails, hook-ovi i evaluacije. Agent je [Kova](https://github.com/owlCoder/kova), VS Code ekstenzija koja radi sa lokalnim modelom (Ollama) ili sa besplatnim modelom preko OpenRouter-a.
+Primer aplikacije za rezervaciju opreme (.NET 8, Clean Architecture) i kontrolisanog razvoja uz AI agenta. Isti poslovni model koriste Console UI i HTTP API, a razvoj prate projektna pravila, skill-ovi, MCP server, guardrails, hook-ovi i evaluacije. Agent je [Kova](https://github.com/owlCoder/kova), VS Code ekstenzija koja radi sa lokalnim modelom preko Ollama ili sa besplatnim modelom preko OpenRouter-a.
 
 | Vežba | Tema | Deo primera |
 |---|---|---|
 | 5 | Integracija modula i ugovori | `Application`, `Infrastructure`, `Api`, `ConsoleUi` |
-| 6 | Kontrolisan razvoj uz AI | [Projektna pravila](<AGENTS.md>), [.kova/](<.kova/>), [evidencija odluka](<.ai/AI_USAGE.md>) |
-| 7 | MCP | [Mcp](<src/Mcp/>) |
-| 8 | Hooks, guardrails i evaluacije | [Guardrails](<src/Guardrails/>), [evals](<evals/README.md>) |
+| 6 | Kontrolisan razvoj uz AI | [AGENTS.md](<AGENTS.md>), [.kova/skills](<.kova/skills/>), [.ai/AI_USAGE.md](<.ai/AI_USAGE.md>) |
+| 7 | MCP | [src/Mcp](<src/Mcp/>), [.kova/mcp.json](<.kova/mcp.json>) |
+| 8 | Hooks, guardrails i evaluacije | [src/Guardrails](<src/Guardrails/>), [.kova/hooks.json](<.kova/hooks.json>), [evals](<evals/README.md>) |
 
-## 1. Šta je potrebno
+## Sadržaj
+
+1. [Preduslovi](#1-preduslovi)
+2. [Preuzimanje i build](#2-preuzimanje-i-build)
+3. [Podešavanje modela](#3-podešavanje-modela)
+4. [Rad sa Kova](#4-rad-sa-kova)
+5. [Rešavanje problema](#5-rešavanje-problema)
+6. [MCP, guardrails i evaluacije](#6-mcp-guardrails-i-evaluacije)
+7. [Aplikacija](#7-aplikacija)
+
+## 1. Preduslovi
 
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
 - [VS Code](https://code.visualstudio.com/) 1.100 ili noviji
-- [Node.js](https://nodejs.org/) (za audit hook)
 - [Git](https://git-scm.com/)
-- Kova ekstenzija `owlcoder.kova-local`: u VS Code-u **Extensions** → potražiti „Kova“, ili preuzeti `.vsix` sa [Kova releases](https://github.com/owlCoder/kova/releases/latest) i pokrenuti **Extensions: Install from VSIX…**
-- AI model: lokalni preko Ollama ([2A](#2a-ollama--lokalni-model-preporučeno)) ili besplatni preko OpenRouter-a ([2B](#2b-openrouter--besplatni-cloud-modeli))
+- [Node.js](https://nodejs.org/), za audit hook
+- Kova ekstenzija (`owlcoder.kova-local`): u VS Code-u **Extensions** → „Kova“, ili `.vsix` sa [Kova releases](https://github.com/owlCoder/kova/releases/latest) preko **Extensions: Install from VSIX…**
 
 ## 2. Preuzimanje i build
 
@@ -27,111 +36,113 @@ dotnet build EquipmentReservation.sln --configuration Release
 dotnet test EquipmentReservation.sln --configuration Release --no-build
 ```
 
-Build mora biti u **Release** konfiguraciji. Kova pokreće guardrail i MCP server sa `--configuration Release --no-build`; bez Release build-a agent ne može da pozove nijedan alat. Kada se folder otvori u VS Code-u, task **ERS: Release build** iz [.vscode/tasks.json](<.vscode/tasks.json>) radi build automatski ako VS Code dozvoli automatske task-ove; u suprotnom ga pokrenuti sa **Tasks: Run Build Task** (Cmd/Ctrl+Shift+B).
+Folder otvoriti u VS Code-u (**File → Open Folder…**) i potvrditi da je pouzdan (**Trust**).
 
-Otvoriti folder u VS Code-u (**File → Open Folder…**) i potvrditi da je workspace pouzdan (**Trust**). Kova pokreće MCP server i hook-ove iz ovog foldera.
+> **Važno:** Kova pokreće guardrail i MCP server iz **Release** build-a, bez ponovnog prevođenja. Bez njega agent ne može da pozove nijedan alat. Pri otvaranju foldera task **ERS: Release build** pokreće build automatski ako VS Code dozvoli automatske task-ove; u suprotnom ga pokrenuti sa **Tasks: Run Build Task** (Cmd/Ctrl+Shift+B).
 
-## 2A. Ollama — lokalni model (preporučeno)
+## 3. Podešavanje modela
 
-Besplatno, bez naloga, bez limita zahteva i radi bez interneta. Kod se ne šalje nikome.
+Izabrati jednu od dve opcije.
 
-1. Instalirati Ollama sa [ollama.com/download](https://ollama.com/download) i pokrenuti ga.
+| | Ollama | OpenRouter |
+|---|---|---|
+| Cena | besplatno | besplatni `:free` modeli |
+| Nalog i API ključ | nisu potrebni | potrebni |
+| Internet | samo za preuzimanje modela | stalno |
+| Limit zahteva | nema | ima (dnevni i po minutu) |
+| Gde ide kod | ostaje na računaru | šalje se provajderu |
+| Kada izabrati | podrazumevano | kada je lokalni model prespor |
+
+### 3.1 Ollama (preporučeno)
+
+1. Instalirati [Ollama](https://ollama.com/download) i pokrenuti ga.
 2. Preuzeti model (oko 2,5 GB):
 
    ```bash
    ollama pull qwen3:4b
    ```
 
-3. U VS Code-u pokrenuti **Kova: Open Chat** (Cmd/Ctrl+Alt+K) → **Setup** → **Ollama** → endpoint `http://127.0.0.1:11434` → model `qwen3:4b`.
-4. U chatu uključiti **Thinking**. Bez toga Qwen3 ne poziva alate pouzdano.
+3. U VS Code-u otvoriti **Kova: Open Chat** (Cmd/Ctrl+Alt+K) → **Setup** → **Ollama** → model `qwen3:4b`.
+4. U chatu uključiti **Thinking**; bez toga model ne poziva alate pouzdano.
 
-`qwen3:4b` radi na računaru sa 8 GB RAM-a; sa 16 GB može i `qwen3:8b`, koji preciznije poziva alate. Na računaru sa 8 GB, ako je sporo, u **Kova: Open Settings** smanjiti Ollama kontekst na 16384 tokena.
+`qwen3:4b` radi na računaru sa 8 GB RAM-a. Sa 16 GB može `qwen3:8b`, koji preciznije poziva alate. Ako je odziv spor, u **Kova: Open Settings** smanjiti Ollama kontekst na 16384 tokena.
 
-## 2B. OpenRouter — besplatni cloud modeli
-
-Za računare na kojima lokalni model radi presporo. Potreban je internet, a kod koji agent čita šalje se provajderu.
+### 3.2 OpenRouter
 
 1. Napraviti nalog na [openrouter.ai](https://openrouter.ai/).
-2. **Settings → Keys → Create Key**. Ključ počinje sa `sk-or-v1-`; kopirati ga.
-3. U VS Code-u pokrenuti **Kova: Set Up AI Provider** → **OpenRouter** → potvrditi endpoint `https://openrouter.ai/api/v1` → nalepiti ključ.
-4. Izabrati besplatan model sa sufiksom `:free` koji podržava pozive alata, na primer `nvidia/nemotron-3.5-lightning:free`. Spisak besplatnih modela: [openrouter.ai/models?max_price=0](https://openrouter.ai/models?max_price=0).
+2. U **Settings → Keys** napraviti ključ i kopirati ga. Ključ počinje sa `sk-or-v1-`.
+3. U VS Code-u pokrenuti **Kova: Set Up AI Provider** → **OpenRouter** → nalepiti ključ.
+4. Izabrati besplatan model sa sufiksom `:free` koji podržava pozive alata (tool calling), na primer `nvidia/nemotron-3.5-lightning:free`. Spisak: [openrouter.ai/models?max_price=0](https://openrouter.ai/models?max_price=0).
 
-Ključ se čuva u VS Code SecretStorage, nikad u `settings.json`. Ne deliti ga i ne slati u chat.
+Ključ se čuva u VS Code SecretStorage, ne u `settings.json`. Ne deliti ga i ne lepiti u chat.
 
-Šta treba znati o besplatnim modelima:
+Ograničenja besplatnih modela:
 
-- Limit je oko 20 zahteva u minuti i 50 dnevno (1.000 dnevno posle jednokratne uplate od $10). Jedno pitanje agentu troši više zahteva, jer svaki poziv alata ide ka modelu.
-- Besplatni zahtevi čekaju u redu, pa odgovor često stiže tek za 1–3 minuta.
-- Ako model ne radi ili je zauzet, izabrati drugi `:free` model.
-- Kova u listi prikazuje samo prvih 200 modela. Ako se željeni model ne vidi, u korisnički `settings.json` upisati:
+- Postoje dnevni limit i limit po minutu ([trenutne vrednosti](https://openrouter.ai/docs/api-reference/limits)). Jedno pitanje agentu troši više zahteva, jer svaki poziv alata ide ka modelu.
+- Besplatni zahtevi čekaju u redu, pa odgovor može da stigne tek za 1–3 minuta.
+- Dostupnost se menja; ako model ne odgovara, izabrati drugi `:free` model.
+- Kova u listi prikazuje samo prvih 200 modela. Ako se željeni model ne vidi, upisati ga u korisnički `settings.json`:
 
   ```json
-  "kova.openaiCompatible.model": "google/gemma-4-31b-it:free",
+  "kova.openaiCompatible.model": "<id-modela>:free",
   "kova.openaiCompatible.discoverModels": false
   ```
 
-Groq i slični besplatni planovi sa malim limitom tokena po minutu nisu pogodni za agenta: stalno vraćaju rate limit.
+## 4. Rad sa Kova
 
-## 3. Rad sa Kova
+Kova u svaki upit automatski učitava projektna pravila iz [AGENTS.md](<AGENTS.md>). Skill se bira u meniju **Skill** iznad polja za unos, a mod sa **Shift+Tab**.
 
-Kova automatski učitava [AGENTS.md](<AGENTS.md>) u svaki upit, a skill-ovi iz [.kova/skills/](<.kova/skills/>) se biraju u padajućem meniju **Skill** iznad polja za unos. Posle dodavanja novog skill-a pokrenuti **Developer: Reload Window**.
-
-| Mod (Shift+Tab) | Šta agent sme |
+| Mod | Šta agent sme |
 |---|---|
-| **Plan** | Samo čitanje; bez izmena i komandi. |
-| **Manual** (Ask before changes) | Čita slobodno; svaka izmena i komanda traži odobrenje. |
-| **Edit** | Menja datoteke; komande traže odobrenje. |
-| **Auto** | Menja datoteke i pokreće komande sa liste dozvoljenih. |
+| **Plan** | samo da čita |
+| **Manual** (Ask before changes) | da čita; svaka izmena i komanda traži odobrenje |
+| **Edit** | da menja datoteke; komande traže odobrenje |
+| **Auto** | da menja datoteke i pokreće dozvoljene komande |
 
-Preporučeni tok za jednu izmenu:
+Tok jedne izmene:
 
-1. **Analiza** — skill `architecture-review`, mod **Plan**: `Opiši uticaj zahteva „...“ na slojeve i predloži plan.`
-2. **Implementacija** — skill `implement-approved-plan`, mod **Manual**: `Implementiraj usvojeni plan.` Pregledati svaki diff pre odobrenja.
-3. **Pregled** — skill `review-pull-request`, mod **Manual**: `Pregledaj moje izmene prema AGENTS.md i pokreni testove.`
-4. **Evidencija** — zapisati prihvaćene i odbijene predloge u [.ai/AI_USAGE.md](<.ai/AI_USAGE.md>).
+| Korak | Skill | Mod | Primer upita |
+|---|---|---|---|
+| 1. Analiza | `architecture-review` | Plan | `Opiši uticaj zahteva „…“ na slojeve i predloži plan.` |
+| 2. Implementacija | `implement-approved-plan` | Manual | `Implementiraj usvojeni plan.` |
+| 3. Pregled | `review-pull-request` | Manual | `Pregledaj moje izmene prema AGENTS.md i pokreni testove.` |
+| 4. Evidencija | — | — | Zapisati prihvaćene i odbijene predloge u [.ai/AI_USAGE.md](<.ai/AI_USAGE.md>). |
 
 Saveti:
 
-- Pitati konkretno i priložiti datoteku sa `@putanja`, na primer `@src/Infrastructure/Inventory/InMemoryInventoryModule.cs`. Agent tada ne mora sam da pretražuje projekat.
-- Pre pregleda izmena pokrenuti `git add -N .`. MCP alat `get_git_diff` izvršava `git diff`, koji ne vidi nove datoteke dok nisu prijavljene git-u.
-- Odgovor modela proveriti u kodu. Model zna da citira pogrešnu liniju ili predloži nešto što AGENTS.md zabranjuje (npr. `throw`); takav predlog se odbija i beleži.
-- **New conversation** (`/clear`) posle promene modela ili podešavanja.
+- Pitati konkretno i priložiti datoteku sa `@`, na primer `@src/Infrastructure/Inventory/InMemoryInventoryModule.cs`.
+- Pre koraka 3 pokrenuti `git add -N .`, inače pregled ne vidi nove datoteke.
+- Svaki predlog proveriti u kodu. Predlog koji krši `AGENTS.md` (na primer `throw`) se odbija i beleži.
+- Posle promene modela ili podešavanja otvoriti novi razgovor (`/clear`).
+- Posle dodavanja novog skill-a pokrenuti **Developer: Reload Window**.
 
-## 4. Rešavanje problema
+## 5. Rešavanje problema
 
-| Simptom | Uzrok i rešenje |
+| Simptom | Rešenje |
 |---|---|
-| Svaki alat je blokiran: `ERS guardrail: ... No such file or directory` | Nema Release build-a. Pokrenuti **ERS: Release build** (Cmd/Ctrl+Shift+B). |
-| `McpServerFailed` | Isti uzrok: MCP server se pokreće sa `--no-build`. |
-| Ollama: `connection refused` ili nema modela u listi | Ollama nije pokrenut ili model nije preuzet: pokrenuti Ollama i `ollama pull qwen3:4b`. |
-| Ollama model odgovara, ali ne poziva alate | Uključiti **Thinking** u chatu. |
-| `Cannot convert argument to a ByteString ... greater than 255` | Umesto API ključa nalepljen je drugi tekst (sa slovima kao što je `č`). Ponovo pokrenuti **Kova: Set Provider API Key** i nalepiti samo ključ. |
+| Svaki alat je blokiran: `ERS guardrail: ... No such file or directory` | Nema Release build-a: pokrenuti **ERS: Release build** (Cmd/Ctrl+Shift+B). |
+| `McpServerFailed` | Isti uzrok kao iznad. |
+| Ollama: `connection refused` ili prazna lista modela | Pokrenuti Ollama i `ollama pull qwen3:4b`. |
+| Ollama model odgovara, ali ne poziva alate | Uključiti **Thinking**. |
+| `Cannot convert argument to a ByteString ...` | Umesto ključa je nalepljen drugi tekst. Ponovo pokrenuti **Kova: Set Provider API Key** i nalepiti samo ključ. |
 | `HTTP 401` | Pogrešan ili obrisan API ključ. |
-| Model se ne vidi u listi modela | Kova prikazuje samo prvih 200 modela; upisati model ručno (videti [2B](#2b-openrouter--besplatni-cloud-modeli)). |
-| `HTTP 429` ili stalni rate limit | Limit besplatnog plana. Sačekati, izabrati drugi `:free` model ili preći na Ollama. |
-| Dugo stoji na „Writing…“ | Besplatni modeli čekaju u redu, a razmišljanje modela se ne prikazuje. Sačekati 1–3 minuta ili suziti upit. |
-| Odgovor se prekida pre poziva alata | Premali izlazni budžet; [.vscode/settings.json](<.vscode/settings.json>) postavlja `kova.context.reservedOutputTokens` na 4096. |
-| `get_git_diff` vraća „Not a git repository“ | Projekat nije kloniran preko git-a: `git init`, pa početni commit. |
+| `HTTP 429` | Dostignut limit besplatnog plana: sačekati, promeniti `:free` model ili preći na Ollama. |
+| Model se ne vidi u listi | Upisati ga ručno (videti [3.2](#32-openrouter)). |
+| Dugo stoji na „Writing…“ | Besplatni model čeka u redu ili razmišlja; sačekati ili suziti upit. |
+| Odgovor se prekida pre poziva alata | Proveriti da je `kova.context.reservedOutputTokens` 4096 ([.vscode/settings.json](<.vscode/settings.json>)). |
+| `get_git_diff`: „Not a git repository“ | Projekat nije kloniran: `git init`, pa početni commit. |
 
-## MCP i guardrails
+## 6. MCP, guardrails i evaluacije
 
-[.kova/mcp.json](<.kova/mcp.json>) povezuje stdio MCP server. Alati su `get_project_structure`, `get_git_diff` i `run_unit_tests`; resources `project://instructions` i `project://readme` namenjeni su klijentima koji ih podržavaju. Server ograničava putanje na projektni direktorijum i izvršava unapred definisane komande. Test alat pokreće proces i zahteva odobrenje u Kova; nije dostupan u režimu Plan.
+**MCP server** ([src/Mcp](<src/Mcp/>), povezan u [.kova/mcp.json](<.kova/mcp.json>)) izlaže alate `get_project_structure`, `get_git_diff` i `run_unit_tests` i resurse `project://instructions` i `project://readme`. Putanje su ograničene na projektni direktorijum, a komande su unapred definisane. `run_unit_tests` pokreće proces, pa traži odobrenje i nije dostupan u modu Plan. Ručno pokretanje: `dotnet run --project src/Mcp`.
 
-Ručno pokretanje servera: `dotnet run --project src/Mcp`.
+**Guardrails** ([src/Guardrails](<src/Guardrails/>), povezan u [.vscode/settings.json](<.vscode/settings.json>)) čita JSON događaj sa stdin-a i vraća `0` (dozvoljeno) ili `2` (blokirano). Blokira neispravan ulaz, pristup datotekama sa tajnama (`.env`, `secrets.json`) i destruktivne komande.
 
-`Guardrails` obrađuje JSON događaj sa stdin-a: kod `0` dozvoljava poziv, a `2` ga blokira. Neispravan ulaz, pristup secret datotekama i destruktivne komande se blokiraju. Povezivanje je u [.vscode/settings.json](<.vscode/settings.json>) i [.kova/hooks.json](<.kova/hooks.json>); [audit hook](<scripts/kova-audit.mjs>) beleži događaje, bez odobravanja poziva.
+**Audit hook** ([scripts/kova-audit.mjs](<scripts/kova-audit.mjs>), povezan u [.kova/hooks.json](<.kova/hooks.json>)) beleži pozive alata i ništa ne odobrava.
 
-[Evaluacioni scenariji](<evals/README.md>) proveravaju ponašanje agenta. Ocenu donosi član tima; `AiWorkflowArtifactsTests` proverava strukturu artefakata. Obim studentskog projekta i kontrolne tačke određuju dokumenti predmeta.
+**Evaluacije** ([evals](<evals/README.md>)) su scenariji za ručnu ocenu ponašanja agenta. `AiWorkflowArtifactsTests` proverava njihovu strukturu.
 
-## Aplikacija
-
-### Arhitektura
-
-`Domain` sadrži entitete i poslovna pravila (rezervacije i inventar). `Application` sadrži komande, upite, rezultate use-case-ova, validatore i orkestraciju; direktorijum `Application/Interfaces` sadrži isključivo interfejse. API DTO tipovi su u `Api/Dtos`, kao detalji HTTP adaptera. `Application/Results` sadrži samo tehnički rezultat preuzimanja zaključavanja, jer `IAsyncDisposable` nije domenski koncept. `Infrastructure` implementira portove; `Api` i `ConsoleUi` mapiraju ulaz i sklapaju zavisnosti. `Mcp` i `Guardrails` služe razvoju i ne ulaze u poslovno jezgro.
-
-`InventoryReservationService` proverava raspoloživu količinu. `CreateReservationHandler` orkestrira rezervaciju preko write porta `IInventoryModule`; čitanje koristi `IInventoryReadModel`. `RequestId` je idempotency key, a `IReservationRequestLock` štiti istovremene pozive za isti zahtev. Isti ključ sa različitim podacima vraća `RequestPayloadMismatch`; posle neuspešnog upisa u memorijski repozitorijum pokušava se kompenzacija zaliha. Ako kompenzacija ne uspe, vraća se `InventoryCompensationFailed` umesto tvrdnje da su zalihe oporavljene.
-
-Testovi pokrivaju poslovna pravila, validaciju, idempotentnost, konkurentne zahteve, granice arhitekture i ponašanje razvojnih alata.
+## 7. Aplikacija
 
 ### Pokretanje
 
@@ -140,9 +151,7 @@ dotnet run --project src/ConsoleUi
 dotnet run --project src/Api
 ```
 
-Pokrenuti željeni adapter. Za API koristiti URL ispisan u terminalu. Dostupni su `GET /`, `GET /health`, `GET /inventory/{equipmentId}` i `POST /reservations`.
-
-Primer tela zahteva za `POST /reservations`:
+API ispisuje URL u terminalu. Endpoint-i: `GET /`, `GET /health`, `GET /inventory/{equipmentId}` i `POST /reservations`.
 
 ```json
 {
@@ -156,22 +165,28 @@ Primer tela zahteva za `POST /reservations`:
 | Ishod | Značenje | HTTP |
 |---|---|---|
 | `Confirmed` | Rezervacija je sačuvana, zaliha umanjena | 200 |
-| `Rejected` | Inventory odbija zahtev sa razlogom | 409 |
+| `Rejected` | Inventar odbija zahtev sa razlogom | 409 |
 | `Invalid` | Komanda ne prolazi validaciju | 400 |
 
-Adapteri čuvaju podatke u memoriji. Zaštita konkurentnih zahteva važi u jednom procesu; trajno skladištenje i koordinacija više procesa zahtevaju odgovarajući adapter.
+Podaci se čuvaju u memoriji. Zaštita konkurentnih zahteva važi u okviru jednog procesa.
 
-### Stil i podrazumevane vrednosti
+### Arhitektura
 
-C# datoteke prate `.editorconfig`: standardna uvlačenja, vitičaste zagrade i potpisi metoda/konstruktora u jednoj liniji. Koriste se obične `class` deklaracije (nema `record` niti `with` izraza), sa inicijalizovanim podrazumevanim vrednostima. Ostatak formatiranja prati uobičajeni Visual Studio C# stil.
-U produkcionom kodu nema eksplicitnog `throw` niti `return null`. Objekti koji predstavljaju nedostajuće podatke imaju prazan `Guid` (`Guid.Empty`); operacije vraćaju rezultat sa stabilnim kodom greške.
-Ugrađene .NET biblioteke i dalje mogu prijaviti infrastrukturne greške ili otkazivanje izuzetkom; taj okvirni mehanizam nije potpuno moguće eliminisati.
+| Projekat | Odgovornost |
+|---|---|
+| `Domain` | Entiteti i poslovna pravila (rezervacije, inventar); ne zavisi ni od jednog projekta. |
+| `Application` | Use-case-ovi, validatori i portovi; `Application/Interfaces` sadrži samo interfejse. |
+| `Infrastructure` | In-memory implementacije portova i zaključavanje; bez poslovnih odluka. |
+| `Api`, `ConsoleUi` | Prezentacija i composition root; HTTP DTO tipovi su u `Api/Dtos`. |
+| `Mcp`, `Guardrails` | Razvojni alati, odvojeni od poslovnog jezgra. |
+| `Tests` | Poslovna pravila, validacija, idempotentnost, konkurentnost, granice arhitekture i razvojni alati. |
 
-### Gde šta pripada
+`InventoryReservationService` proverava raspoloživu količinu. `CreateReservationHandler` orkestrira rezervaciju preko porta `IInventoryModule`, a čitanje ide preko `IInventoryReadModel`. `RequestId` je idempotency key: isti ključ sa drugačijim podacima vraća `RequestPayloadMismatch`, a `IReservationRequestLock` štiti istovremene pozive. Ako upis rezervacije ne uspe, zaliha se vraća; ako ni to ne uspe, vraća se `InventoryCompensationFailed`.
 
-- `Domain/Inventory`, `Domain/Reservations`: poslovni modeli, pravila i domenom definisane greške.
-- `Api/Dtos`: HTTP DTO tipovi sa sufiksom `Dto` (uključujući status servisa).
-- `Application/Interfaces`: **samo interfejsi**; `Application/Inventory`, `Application/Reservations`: zahtevi, rezultati, implementacije use-case-ova i validatori; `Application/Results`: tehnički rezultat zaključavanja.
-- `Infrastructure`: in-memory adapteri, zaključavanje i implementacije skladišta.
-- `Api`, `ConsoleUi`: HTTP/terminal prezentacija i composition root.
-- `Mcp/Interfaces`, `Mcp/Models`, `Guardrails/Interfaces`, `Guardrails/Models`: modeli i interfejsi **razvojnih alata**; namerno nisu prebačeni u poslovni `Domain`, da ne bi narušavali njegovu nezavisnost.
+### Pravila koda
+
+- Bez `throw` i `return null` u produkcionom kodu: neuspeh je `Result` sa stabilnim kodom greške, a nepostojeći ID je `Guid.Empty`.
+- Obične `class` deklaracije, bez `record` i `with`.
+- Formatiranje prema [.editorconfig](<.editorconfig>); potpisi metoda i konstruktora u jednoj liniji.
+
+Kompletna pravila su u [AGENTS.md](<AGENTS.md>).
