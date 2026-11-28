@@ -21,8 +21,8 @@ Primer za vežbe iz razvoja softvera uz AI agenta. Aplikacija rezerviše opremu 
 ## 2. Preuzimanje i build
 
 ```bash
-git clone https://github.com/owlCoder/ers-ai-vezbe-5-8.git
-cd ers-ai-vezbe-5-8
+git clone https://github.com/owlCoder/ers-equipment-reservation.git
+cd ers-equipment-reservation
 dotnet build EquipmentReservation.sln --configuration Release
 dotnet test EquipmentReservation.sln --configuration Release --no-build
 ```
